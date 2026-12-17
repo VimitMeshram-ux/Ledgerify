@@ -1,0 +1,478 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LEDGERIFY — Payment Collections Agent | Hindsight Memory</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
+    rel="stylesheet"
+  />
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-logo" aria-hidden="true">₹</div>
+        <div>
+          <div class="brand-title-row">
+            <h1>LEDGERIFY</h1>
+          </div>
+          <p class="brand-subtitle">B2B Payment Collections that remember every promise, dispute &amp; reply</p>
+        </div>
+      </div>
+
+      <div class="topbar-actions">
+        <button id="statusBtn" class="status-pill" type="button" title="Configure Hindsight &amp; Groq API Keys">
+          <span class="status-dot"></span>
+          <span id="statusText">Checking connection…</span>
+        </button>
+        <a id="exportCsvBtn" class="btn btn-secondary" href="/api/export/csv" download="collections_chase_ledger.csv">
+          Export CSV
+        </a>
+        <button id="addCustomerBtn" class="btn btn-secondary" type="button">+ Add Customer</button>
+        <button id="themeToggleBtn" class="btn btn-ghost" type="button" title="Toggle Dark / Light Theme">
+          Dark Mode
+        </button>
+        <button id="resetDemoBtn" class="btn btn-ghost" type="button" title="Reset sample data for clean demo">
+          Reset Demo
+        </button>
+      </div>
+    </header>
+
+    <!-- KPI Strip -->
+    <section class="kpi-grid" aria-label="Portfolio Overview">
+      <div class="kpi-card">
+        <span class="kpi-label">Total Overdue</span>
+        <strong id="kpiOverdue" class="kpi-value kpi-danger">₹0</strong>
+        <span id="kpiOverdueSub" class="kpi-sub">0 accounts pending</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Recovered / Collected</span>
+        <strong id="kpiCollected" class="kpi-value kpi-success">₹0</strong>
+        <span class="kpi-sub">Tracked deterministically in ledger</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Active Disputes</span>
+        <strong id="kpiDisputes" class="kpi-value kpi-warn">0</strong>
+        <span class="kpi-sub">Blocked by GST / PO / credit notes</span>
+      </div>
+      <div class="kpi-card">
+        <span class="kpi-label">Memories Retained</span>
+        <strong id="kpiMemories" class="kpi-value">0</strong>
+        <span class="kpi-sub">Call notes, outcomes &amp; reactions</span>
+      </div>
+    </section>
+
+    <!-- Main Two-Column Workspace -->
+    <main class="workspace">
+      <!-- Left Column: Chase First Today Queue -->
+      <aside class="queue-panel">
+        <div class="panel-header">
+          <div>
+            <h2>Chase First Today</h2>
+            <p class="panel-subtitle">Ranked by overdue amount, age &amp; dispute risk</p>
+          </div>
+          <span id="queueCount" class="count-badge">0</span>
+        </div>
+
+        <div class="queue-controls">
+          <input
+            id="searchInput"
+            type="search"
+            class="input-field"
+            placeholder="Search customer, contact, city…"
+            aria-label="Search customers"
+          />
+          <div class="filter-tabs" role="tablist">
+            <button class="filter-tab active" data-filter="all" type="button">All</button>
+            <button class="filter-tab" data-filter="overdue" type="button">Overdue</button>
+            <button class="filter-tab" data-filter="disputed" type="button">Disputed</button>
+            <button class="filter-tab" data-filter="settled" type="button">Settled</button>
+          </div>
+        </div>
+
+        <div id="customerQueue" class="queue-list"></div>
+      </aside>
+
+      <!-- Right Column: Active Customer Detail & AI Agent -->
+      <section id="detailPanel" class="detail-panel">
+        <div id="emptyState" class="empty-state hidden">
+          <h3>Select a customer to start collecting</h3>
+          <p>Choose an account from the Chase First Today queue.</p>
+        </div>
+
+        <div id="customerWorkspace" class="customer-workspace">
+          <!-- Customer Header -->
+          <div class="card customer-header-card">
+            <div class="customer-header-top">
+              <div>
+                <div class="customer-title-row">
+                  <span id="custRankBadge" class="rank-badge">#1 Chase</span>
+                  <h2 id="custName">—</h2>
+                  <span id="custPriorityBadge" class="priority-badge">Critical</span>
+                </div>
+                <div class="customer-meta">
+                  <span id="custContact">—</span>
+                  <span>•</span>
+                  <span id="custPhone">—</span>
+                  <span>•</span>
+                  <span id="custEmail">—</span>
+                  <span>•</span>
+                  <span id="custCity">—</span>
+                </div>
+              </div>
+              <div class="customer-balance-box">
+                <span class="balance-label">Overdue Balance</span>
+                <strong id="custOverdue" class="balance-amount">₹0</strong>
+                <span id="custSegment" class="balance-sub">—</span>
+              </div>
+            </div>
+
+            <!-- Invoices Strip -->
+            <div class="invoices-section">
+              <div class="section-label-row">
+                <h3>Invoices Ledger</h3>
+                <button id="reflectBtn" class="btn btn-indigo-outline btn-sm" type="button">
+                  ✦ What Have We Learned? (Reflect)
+                </button>
+              </div>
+              <div id="invoiceList" class="invoice-grid"></div>
+            </div>
+          </div>
+
+          <!-- Reflection Insights Card (Populated on demand) -->
+          <div id="reflectCard" class="card reflect-card hidden">
+            <div class="card-header-row">
+              <div>
+                <span class="eyebrow">Hindsight Reflect Synthesis</span>
+                <h3 id="reflectHeadline">Customer Behavioral Playbook</h3>
+              </div>
+              <span id="reflectSourceBadge" class="source-badge">reflect</span>
+            </div>
+            <p id="reflectSummary" class="reflect-summary"></p>
+            <div class="reflect-grid">
+              <div class="reflect-stat">
+                <span class="stat-label">Best Channel</span>
+                <strong id="reflectBestChannel">—</strong>
+              </div>
+              <div class="reflect-stat reflect-stat-warn">
+                <span class="stat-label">Avoid</span>
+                <strong id="reflectAvoid">—</strong>
+              </div>
+              <div class="reflect-stat">
+                <span class="stat-label">Payment Rhythm</span>
+                <strong id="reflectRhythm">—</strong>
+              </div>
+            </div>
+            <div class="reflect-lists">
+              <div>
+                <h4>Detected Blockers</h4>
+                <ul id="reflectBlockers" class="clean-list"></ul>
+              </div>
+              <div>
+                <h4>Recommended Playbook</h4>
+                <ul id="reflectPlaybook" class="clean-list"></ul>
+              </div>
+            </div>
+          </div>
+
+          <!-- AI Follow-Up Drafter -->
+          <div class="card drafter-card">
+            <div class="drafter-header">
+              <div>
+                <span class="eyebrow">Adaptive Collections Strategist</span>
+                <h3>Draft Next Follow-Up</h3>
+              </div>
+
+              <div class="memory-toggle-wrap">
+                <span class="toggle-caption">Hindsight Memory</span>
+                <button
+                  id="memoryToggleBtn"
+                  class="memory-switch is-on"
+                  type="button"
+                  aria-pressed="true"
+                >
+                  <span class="switch-knob"></span>
+                  <span id="memoryToggleLabel" class="switch-label">ON</span>
+                </button>
+              </div>
+            </div>
+
+            <div class="drafter-controls">
+              <input
+                id="extraInstructionInput"
+                type="text"
+                class="input-field"
+                placeholder="Optional instruction (e.g., offer 2-part installment or attach revised PDF)…"
+              />
+              <button id="draftBtn" class="btn btn-primary" type="button">
+                Draft Follow-Up
+              </button>
+            </div>
+
+            <div id="draftLoading" class="loading-bar hidden">
+              <span class="spinner"></span>
+              <span>Recalling customer history &amp; crafting strategy…</span>
+            </div>
+
+            <div id="draftOutput" class="draft-output">
+              <div class="strategy-strip">
+                <div class="strategy-chip">
+                  <span>Channel</span>
+                  <strong id="draftChannel">—</strong>
+                </div>
+                <div class="strategy-chip">
+                  <span>Tone</span>
+                  <strong id="draftTone">—</strong>
+                </div>
+                <div class="strategy-chip">
+                  <span>Best Time</span>
+                  <strong id="draftTime">—</strong>
+                </div>
+                <div class="strategy-chip">
+                  <span>Engine</span>
+                  <strong id="draftEngine">—</strong>
+                </div>
+              </div>
+
+              <div id="draftHeadline" class="strategy-headline"></div>
+
+              <div id="draftWarningsBox" class="warning-callout hidden">
+                <strong>Watch Out / Avoid</strong>
+                <ul id="draftWarningsList"></ul>
+              </div>
+
+              <div class="draft-columns">
+                <div class="draft-message-box">
+                  <div class="draft-box-header">
+                    <span id="draftSubject" class="draft-subject">Subject: —</span>
+                    <button id="copyDraftBtn" class="btn btn-ghost btn-sm" type="button">Copy Draft</button>
+                  </div>
+                  <textarea id="draftTextarea" class="draft-textarea" rows="8"></textarea>
+                  <div class="draft-send-bar">
+                    <button id="sendWhatsappBtn" class="btn btn-success-outline btn-xs" type="button">
+                      Open in WhatsApp
+                    </button>
+                    <button id="sendEmailBtn" class="btn btn-secondary btn-xs" type="button">
+                      Open Email Client
+                    </button>
+                    <button id="logSentBtn" class="btn btn-indigo-outline btn-xs" type="button">
+                      Log as Sent to Memory
+                    </button>
+                  </div>
+                </div>
+
+                <div class="draft-context-box">
+                  <h4>Why This Strategy</h4>
+                  <ul id="draftReasoning" class="reasoning-list"></ul>
+
+                  <div class="recalled-section">
+                    <div class="recalled-header">
+                      <h4>Recalled Memories</h4>
+                      <span id="recalledSourceBadge" class="source-badge">hindsight</span>
+                    </div>
+                    <div id="recalledList" class="recalled-list"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Log Interaction (Retain) & Memory Timeline -->
+          <div class="bottom-grid">
+            <div class="card retain-card">
+              <div class="card-header-row">
+                <div>
+                  <span class="eyebrow">Hindsight Retain</span>
+                  <h3>Log Call Note / Dispute / Outcome</h3>
+                </div>
+                <button id="fillGstDemoBtn" class="btn btn-ghost btn-xs" type="button" title="Prefill GST dispute demo note">
+                  + Demo GST Note
+                </button>
+              </div>
+
+              <form id="interactionForm" class="retain-form">
+                <div class="form-row-3">
+                  <label class="field-group">
+                    <span>Channel</span>
+                    <select id="noteChannel" class="input-field">
+                      <option value="Phone Call">Phone Call</option>
+                      <option value="WhatsApp">WhatsApp</option>
+                      <option value="Email">Email</option>
+                      <option value="In-Person Visit">In-Person Visit</option>
+                    </select>
+                  </label>
+                  <label class="field-group">
+                    <span>Outcome</span>
+                    <select id="noteOutcome" class="input-field">
+                      <option value="dispute">Dispute / Issue</option>
+                      <option value="promise">Promise to Pay</option>
+                      <option value="no_reply">No Reply / Ignored</option>
+                      <option value="partial_paid">Partial Payment</option>
+                      <option value="paid">Paid in Full</option>
+                    </select>
+                  </label>
+                  <label class="field-group">
+                    <span>Customer Reaction</span>
+                    <select id="noteTone" class="input-field">
+                      <option value="neutral">Neutral / Matter-of-fact</option>
+                      <option value="friendly">Friendly / Cooperative</option>
+                      <option value="upset">Upset / Frustrated</option>
+                      <option value="firm">Firm</option>
+                    </select>
+                  </label>
+                </div>
+
+                <label class="field-group">
+                  <span>What happened? (Saved to Hindsight memory bank)</span>
+                  <textarea
+                    id="noteSummary"
+                    class="input-field"
+                    rows="3"
+                    placeholder="e.g., Ramesh says the GST number on INV-2041 is wrong and needs correction before NEFT..."
+                    required
+                  ></textarea>
+                </label>
+
+                <div class="form-actions">
+                  <button id="saveNoteBtn" class="btn btn-primary" type="submit">
+                    Save &amp; Retain to Memory
+                  </button>
+                </div>
+              </form>
+            </div>
+
+            <div class="card timeline-card">
+              <div class="card-header-row">
+                <div>
+                  <span class="eyebrow">Memory Bank Timeline</span>
+                  <h3>Interaction History</h3>
+                </div>
+                <span id="timelineCount" class="count-badge">0</span>
+              </div>
+              <div id="interactionTimeline" class="timeline-list"></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Modal: Record Payment (Full or Partial) -->
+  <div id="paymentModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="paymentModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="paymentModalTitle">Record Invoice Payment</h3>
+        <button id="closePaymentModal" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p id="paymentModalDesc" class="modal-desc">Record full settlement or partial payment.</p>
+      <form id="paymentForm" class="modal-form">
+        <input id="payInvoiceNo" type="hidden" />
+        <label class="field-group">
+          <span>Payment Received (₹)</span>
+          <input id="payAmountInput" type="number" min="1" step="1" class="input-field" required />
+        </label>
+        <label class="field-group">
+          <span>Reference / Note (retained in Hindsight memory)</span>
+          <input id="payNoteInput" type="text" class="input-field" placeholder="e.g., NEFT UTR #849201 received after morning call" />
+        </label>
+        <div class="modal-actions">
+          <button id="cancelPaymentBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Confirm Payment</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: API Keys Configuration -->
+  <div id="keysModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="keysModalTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="keysModalTitle">Connect Hindsight Cloud &amp; Groq</h3>
+        <button id="closeKeysModal" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <p class="modal-desc">
+        Keys are saved locally to <code>.env</code> on your machine and never committed to git. Without keys, the app runs in Local Demo Mode.
+      </p>
+      <form id="keysForm" class="modal-form">
+        <label class="field-group">
+          <span>Hindsight API Key (from ui.hindsight.vectorize.io)</span>
+          <input id="inputHindsightKey" type="password" class="input-field" placeholder="hs_... (leave blank to keep existing)" />
+        </label>
+        <label class="field-group">
+          <span>Hindsight URL</span>
+          <input id="inputHindsightUrl" type="url" class="input-field" value="https://api.hindsight.vectorize.io" />
+        </label>
+        <label class="field-group">
+          <span>Groq API Key (from console.groq.com)</span>
+          <input id="inputGroqKey" type="password" class="input-field" placeholder="gsk_... (leave blank to keep existing)" />
+        </label>
+        <div class="modal-actions">
+          <button id="cancelKeysBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Save &amp; Connect</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Add Customer -->
+  <div id="addCustomerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addCustTitle">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="addCustTitle">Add New Customer &amp; Overdue Invoice</h3>
+        <button id="closeAddCustModal" class="modal-close" type="button" aria-label="Close">&times;</button>
+      </div>
+      <form id="addCustomerForm" class="modal-form">
+        <div class="form-row-2">
+          <label class="field-group">
+            <span>Business Name</span>
+            <input id="newCustName" type="text" class="input-field" placeholder="e.g., Krishna Dairy Distributors" required />
+          </label>
+          <label class="field-group">
+            <span>Contact Person</span>
+            <input id="newCustContact" type="text" class="input-field" placeholder="e.g., Suresh Babu" required />
+          </label>
+        </div>
+        <div class="form-row-2">
+          <label class="field-group">
+            <span>Phone</span>
+            <input id="newCustPhone" type="text" class="input-field" value="+91 98490 22334" />
+          </label>
+          <label class="field-group">
+            <span>City</span>
+            <input id="newCustCity" type="text" class="input-field" value="Hyderabad" />
+          </label>
+        </div>
+        <div class="form-row-3">
+          <label class="field-group">
+            <span>Invoice No.</span>
+            <input id="newInvNo" type="text" class="input-field" placeholder="INV-2125" required />
+          </label>
+          <label class="field-group">
+            <span>Amount (₹)</span>
+            <input id="newInvAmount" type="number" min="1" class="input-field" placeholder="85000" required />
+          </label>
+          <label class="field-group">
+            <span>Days Overdue</span>
+            <input id="newInvDays" type="number" min="0" class="input-field" value="14" required />
+          </label>
+        </div>
+        <div class="modal-actions">
+          <button id="cancelAddCustBtn" class="btn btn-ghost" type="button">Cancel</button>
+          <button class="btn btn-primary" type="submit">Create Account</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="toast-container" aria-live="polite"></div>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
