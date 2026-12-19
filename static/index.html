@@ -10,7 +10,7 @@
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="/static/styles.css" />
+  <link rel="stylesheet" href="/static/styles.css?v=2" />
 </head>
 <body>
   <div class="app-shell">
@@ -27,10 +27,10 @@
       </div>
 
       <div class="topbar-actions">
-        <button id="statusBtn" class="status-pill" type="button" title="Configure Hindsight &amp; Groq API Keys">
+        <div id="connectionStatus" class="status-pill" role="status">
           <span class="status-dot"></span>
           <span id="statusText">Checking connection…</span>
-        </button>
+        </div>
         <a id="exportCsvBtn" class="btn btn-secondary" href="/api/export/csv" download="collections_chase_ledger.csv">
           Export CSV
         </a>
@@ -389,37 +389,6 @@
     </div>
   </div>
 
-  <!-- Modal: API Keys Configuration -->
-  <div id="keysModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="keysModalTitle">
-    <div class="modal-card">
-      <div class="modal-header">
-        <h3 id="keysModalTitle">Connect Hindsight Cloud &amp; Groq</h3>
-        <button id="closeKeysModal" class="modal-close" type="button" aria-label="Close">&times;</button>
-      </div>
-      <p class="modal-desc">
-        Keys are saved locally to <code>.env</code> on your machine and never committed to git. Without keys, the app runs in Local Demo Mode.
-      </p>
-      <form id="keysForm" class="modal-form">
-        <label class="field-group">
-          <span>Hindsight API Key (from ui.hindsight.vectorize.io)</span>
-          <input id="inputHindsightKey" type="password" class="input-field" placeholder="hs_... (leave blank to keep existing)" />
-        </label>
-        <label class="field-group">
-          <span>Hindsight URL</span>
-          <input id="inputHindsightUrl" type="url" class="input-field" value="https://api.hindsight.vectorize.io" />
-        </label>
-        <label class="field-group">
-          <span>Groq API Key (from console.groq.com)</span>
-          <input id="inputGroqKey" type="password" class="input-field" placeholder="gsk_... (leave blank to keep existing)" />
-        </label>
-        <div class="modal-actions">
-          <button id="cancelKeysBtn" class="btn btn-ghost" type="button">Cancel</button>
-          <button class="btn btn-primary" type="submit">Save &amp; Connect</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <!-- Modal: Add Customer -->
   <div id="addCustomerModal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="addCustTitle">
     <div class="modal-card">
@@ -473,6 +442,6 @@
   <!-- Toast Container -->
   <div id="toastContainer" class="toast-container" aria-live="polite"></div>
 
-  <script src="/static/app.js"></script>
+  <script src="/static/app.js?v=2"></script>
 </body>
 </html>

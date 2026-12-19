@@ -7,9 +7,6 @@ from dotenv import load_dotenv
 BASE_DIR = Path(__file__).resolve().parent
 ENV_PATH = BASE_DIR / ".env"
 
-load_dotenv(dotenv_path=ENV_PATH, override=False)
-
-
 class Settings:
     """Runtime configuration loaded from environment variables."""
 
@@ -17,7 +14,7 @@ class Settings:
         self.refresh()
 
     def refresh(self) -> None:
-        load_dotenv(dotenv_path=ENV_PATH, override=True)
+        load_dotenv(dotenv_path=ENV_PATH, override=False)
         self.hindsight_api_key: str = os.getenv("HINDSIGHT_API_KEY", "").strip()
         self.hindsight_url: str = os.getenv("HINDSIGHT_URL", "https://api.hindsight.vectorize.io").strip()
         self.groq_api_key: str = os.getenv("GROQ_API_KEY", "").strip()

@@ -32,14 +32,14 @@ cd collections-agent
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
-cp .env.example .env             # Add HINDSIGHT_API_KEY and GROQ_API_KEY (or connect in the UI!)
+cp .env.example .env             # Add HINDSIGHT_API_KEY and GROQ_API_KEY
 python seed.py                   # Optional: pre-seeds SQLite + Hindsight banks
 uvicorn app:app --reload --port 8000
 ```
 
 Open **http://localhost:8000** in your browser.
 
-> **Note:** Even before adding API keys, the website works immediately in **Local Demo Mode** using a built-in behavioral reasoning fallback. Once you add your `HINDSIGHT_API_KEY` and `GROQ_API_KEY` (either in `.env` or via the **Connect API Keys** button in the top bar), it switches seamlessly to **Live: Hindsight + Groq**.
+Set `HINDSIGHT_API_KEY` and `GROQ_API_KEY` in the Render service environment. For local development, copy `.env.example` to `.env` and set both there. Restart the server after changing credentials. Without keys, the app runs in demo mode.
 
 ---
 

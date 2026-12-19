@@ -123,3 +123,15 @@ def test_reflect_mark_paid_and_create_customer(client: TestClient) -> None:
     reset_resp = client.post("/api/demo/reset")
     assert reset_resp.status_code == 200
     assert reset_resp.json()["reset"]["customers_seeded"] == 8
+
+
+def test_server_only_credentials(client: TestClient) -> None:
+    assert "/api/settings/keys" not in client.get("/openapi.json").json()["paths"]
+    assert set(client.get("/api/health").json()) == {
+        "status", "hindsight_connected", "groq_connected", "mode"
+    }
+    for path in ("/", "/static/app.js", "/static/styles.css"):
+        response = client.get(path)
+        assert response.status_code == 200
+        for marker in ("keysModal", "inputGroqKey", "inputHindsightKey", "/api/settings/keys"):
+            assert marker not in response.text

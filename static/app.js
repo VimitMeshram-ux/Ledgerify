@@ -6,7 +6,6 @@
     filter: "all",
     search: "",
     useMemory: true,
-    health: null,
   };
 
   const $ = (id) => document.getElementById(id);
@@ -47,20 +46,18 @@
 
   async function loadHealth() {
     const health = await api("/api/health");
-    state.health = health;
-    const btn = $("statusBtn");
+    const status = $("connectionStatus");
     const txt = $("statusText");
     if (health.hindsight_connected && health.groq_connected) {
-      btn.classList.add("is-live");
+      status.classList.add("is-live");
       txt.textContent = "Live: Hindsight + Groq";
     } else if (health.hindsight_connected || health.groq_connected) {
-      btn.classList.remove("is-live");
-      txt.textContent = `Partial Live (${health.hindsight_connected ? "Hindsight" : "Groq"}) · Keys`;
+      status.classList.remove("is-live");
+      txt.textContent = `Partial Live (${health.hindsight_connected ? "Hindsight" : "Groq"})`;
     } else {
-      btn.classList.remove("is-live");
-      txt.textContent = "Demo Mode · Connect API Keys";
+      status.classList.remove("is-live");
+      txt.textContent = "Demo Mode";
     }
-    $("inputHindsightUrl").value = health.hindsight_url || "https://api.hindsight.vectorize.io";
   }
 
   function renderSummary(summary) {
@@ -539,31 +536,6 @@
         showToast(err.message, "error");
       } finally {
         $("resetDemoBtn").disabled = false;
-      }
-    });
-
-    // Keys Modal
-    $("statusBtn").addEventListener("click", () => $("keysModal").classList.remove("hidden"));
-    $("closeKeysModal").addEventListener("click", () => $("keysModal").classList.add("hidden"));
-    $("cancelKeysBtn").addEventListener("click", () => $("keysModal").classList.add("hidden"));
-    $("keysForm").addEventListener("submit", async (e) => {
-      e.preventDefault();
-      try {
-        await api("/api/settings/keys", {
-          method: "POST",
-          body: JSON.stringify({
-            hindsight_api_key: $("inputHindsightKey").value.trim() || null,
-            hindsight_url: $("inputHindsightUrl").value.trim() || null,
-            groq_api_key: $("inputGroqKey").value.trim() || null,
-          }),
-        });
-        $("keysModal").classList.add("hidden");
-        $("inputHindsightKey").value = "";
-        $("inputGroqKey").value = "";
-        await loadHealth();
-        showToast("API keys saved and active", "success");
-      } catch (err) {
-        showToast(err.message, "error");
       }
     });
 

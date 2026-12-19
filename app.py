@@ -15,7 +15,7 @@ from pydantic import BaseModel, Field
 import db
 import memory_agent
 import seed
-from config import ENV_PATH, settings
+from config import settings
 
 STATIC_DIR = Path(__file__).resolve().parent / "static"
 
@@ -67,12 +67,6 @@ class CustomerCreate(BaseModel):
     notes: str = ""
 
 
-class KeysUpdate(BaseModel):
-    hindsight_api_key: Optional[str] = None
-    hindsight_url: Optional[str] = None
-    groq_api_key: Optional[str] = None
-
-
 if STATIC_DIR.exists():
     app.mount("/static", StaticFiles(directory=str(STATIC_DIR)), name="static")
 
@@ -89,9 +83,6 @@ def get_health() -> dict:
         "hindsight_connected": settings.has_hindsight,
         "groq_connected": settings.has_groq,
         "mode": "live" if (settings.has_hindsight and settings.has_groq) else "hybrid_demo",
-        "hindsight_url": settings.hindsight_url,
-        "groq_primary_model": settings.groq_primary_model,
-        "groq_fallback_model": settings.groq_fallback_model,
     }
 
 
@@ -298,32 +289,3 @@ def reset_demo() -> dict:
         "summary": db.get_dashboard_summary(),
         "customers": db.list_customers_ranked(),
     }
-
-
-@app.post("/api/settings/keys")
-def update_keys(payload: KeysUpdate) -> dict:
-    existing_lines: dict = {}
-    if ENV_PATH.exists():
-        for line in ENV_PATH.read_text(encoding="utf-8").splitlines():
-            stripped = line.strip()
-            if not stripped or stripped.startswith("#") or "=" not in stripped:
-                continue
-            k, v = stripped.split("=", 1)
-            existing_lines[k.strip()] = v.strip()
-
-    if payload.hindsight_api_key is not None and payload.hindsight_api_key.strip():
-        existing_lines["HINDSIGHT_API_KEY"] = payload.hindsight_api_key.strip()
-    if payload.hindsight_url is not None and payload.hindsight_url.strip():
-        existing_lines["HINDSIGHT_URL"] = payload.hindsight_url.strip()
-    if payload.groq_api_key is not None and payload.groq_api_key.strip():
-        existing_lines["GROQ_API_KEY"] = payload.groq_api_key.strip()
-
-    existing_lines.setdefault("HINDSIGHT_URL", settings.hindsight_url)
-    existing_lines.setdefault("GROQ_PRIMARY_MODEL", settings.groq_primary_model)
-    existing_lines.setdefault("GROQ_FALLBACK_MODEL", settings.groq_fallback_model)
-    existing_lines.setdefault("HINDSIGHT_BANK_PREFIX", settings.bank_prefix)
-
-    content = "\n".join(f"{k}={v}" for k, v in existing_lines.items()) + "\n"
-    ENV_PATH.write_text(content, encoding="utf-8")
-    settings.refresh()
-    return get_health()

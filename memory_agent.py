@@ -114,13 +114,13 @@ def retain_customer_memory(
             "source": "hindsight",
             "bank_id": bank_id,
         }
-    except Exception as exc:
+    except Exception:
         return {
             "ok": False,
             "stored_in_hindsight": False,
             "source": "local_db_fallback",
             "bank_id": bank_id,
-            "error": str(exc),
+            "error": "Could not save to Hindsight.",
         }
 
 
